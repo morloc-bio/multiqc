@@ -1,0 +1,12 @@
+{
+  "expected_format": "SR",
+  "compatible_fragment_ratio": 0.9891828701648465,
+  "num_compatible_fragments": 66847,
+  "num_incompatible_fragments": 731,
+  "num_assigned_fragments": 67578,
+  "num_frags_with_inconsistent_or_orphan_mappings": 12045,
+  "strand_mapping_bias": 0.010817129835153452,
+  "U": 0,
+  "SF": 731,
+  "SR": 66847
+}

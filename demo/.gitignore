@@ -1,0 +1,6 @@
+/demo-multiqc
+/demo-multiqc-build/
+/out/
+/test/obs.txt
+/test/agree.txt
+__pycache__/

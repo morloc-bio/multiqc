@@ -3,31 +3,295 @@ module multiqc.test (test)
 
 import root
 import root-py
-import multiqc
+import bio/multiqc
 import unittest
 
 source Py from "multiqc-test.py"
   ( "tmp_dir" as tmpDir
   , "write_text" as writeText
   , "check_report" as checkReport
+  , "has_text" as hasText
+  , "count_text" as countText
+  , "not_finite" as notFinite
+  , "curve_paths" as curvePaths
   )
 
 tmpDir :: <IO> Str
 writeText :: Str -> Str -> <IO> ()
 checkReport :: Str -> Str -> <IO> Str
 
+--' Whether a text holds another
+hasText :: Str -> Str -> Bool
+
+--' How many times a text occurs in another
+countText :: Str -> Str -> Int
+
+--' A number that is not finite
+notFinite :: () -> Real
+
+--' How many curves a page draws
+curvePaths :: Str -> Int
+
 meta :: Str
 meta =
   "{\"salmon_version\": \"x\", \"library_types\": [\"ISR\"], "
     <> "\"num_processed\": 10, \"num_mapped\": 8, \"percent_mapped\": 80.0}\n"
 
-testRun :: Results -> <IO> Results
-testRun s0 = do
+testCli :: Results -> <IO> Results
+testCli s0 = do
   d <- tmpDir
   writeText (d <> "/in/S1/aux_info/meta_info.json") meta
-  multiqc "" "test" [d <> "/in"] (d <> "/out")
+  multiqcCLI "" "test" [d <> "/in"] (d <> "/out")
   msg <- checkReport (d <> "/out") "S1"
   testEqual "MultiQC reads a salmon meta_info.json" msg "" s0
 
+--' A numeric column
+num :: Str -> Str -> [?Real] -> QcColumn
+num name unit xs = {name = name, description = "", unit = unit, general = False, values = Numbers xs}
+
+--' A numeric column of the general statistics
+gen :: Str -> Str -> [?Real] -> QcColumn
+gen name unit xs = {name = name, description = "", unit = unit, general = True, values = Numbers xs}
+
+--' A label column
+lab :: Str -> [?Str] -> QcColumn
+lab name xs = {name = name, description = "", unit = "", general = False, values = Labels xs}
+
+--' A status column
+sta :: Str -> [?QcStatus] -> QcColumn
+sta name xs = {name = name, description = "", unit = "", general = False, values = Statuses xs}
+
+--' A table of the section "Mapping" made by the tool "salmon 2.7.0"
+tab :: Str -> [Str] -> [QcColumn] -> QcPlot -> QcTable
+tab title samples columns plot =
+  { section = "Mapping"
+  , title = title
+  , description = "About " <> title
+  , tool = "salmon 2.7.0"
+  , samples = samples
+  , columns = columns
+  , plot = plot
+  }
+
+--' One row per sample, with a column of the general statistics
+mapped :: QcTable
+mapped = tab "Mapped" ["S2", "S1"] [gen "Percent mapped" "%" [80.0, 60.0], num "Reads" "reads" [100.0, Null]] PlotTable
+
+--' Curves of a single sample
+curve :: QcTable
+curve =
+  { section = "Quality"
+  , title = "Base quality"
+  , description = "Mean phred by position"
+  , tool = "fastqc 0.12"
+  , samples = ["S3", "S3", "S3"]
+  , columns = [num "Position" "bp" [1.0, 2.0, 3.0], num "Phred" "" [30.0, Null, 20.0]]
+  , plot = PlotLines "Position" "Phred"
+  }
+
+--' Parts of a whole, per sample
+parts :: QcTable
+parts =
+  tab "Fates" ["S1", "S2"] [num "Unique" "reads" [5.0, 6.0], num "Multi" "reads" [1.0, 2.0]] PlotBars
+
+--' Points, per sample
+points :: QcTable
+points = tab "PCA" ["S1", "S2"] [num "PC1" "%" [0.5, -0.5], num "PC2" "%" [1.0, -1.0]] (PlotScatter "PC1" "PC2")
+
+--' Checks, per sample
+checks :: QcTable
+checks =
+  tab
+    "Checks"
+    ["S1", "S1", "S2", "S2"]
+    [lab "Check" ["GC", "Dup", "GC", "Dup"], sta "Result" [Pass, Warn, Fail, Null]]
+    (PlotHeatmap "Check" "Result")
+
+--' Distances between samples
+distances :: QcTable
+distances =
+  tab
+    "Distance"
+    ["S1", "S1", "S2", "S2"]
+    [lab "Other" ["S1", "S2", "S1", "S2"], num "Distance" "" [0.0, 2.0, 2.0, 0.0]]
+    (PlotHeatmap "Other" "Distance")
+
+allTables :: [QcTable]
+allTables = [mapped, curve, parts, points, checks, distances]
+
+summary :: QcSummary
+summary = multiqc "A title" "A comment" allTables
+
+--' The numbers of a column
+numbersOf :: QcColumn -> [?Real]
+numbersOf c = match (.values c)
+  | (Numbers xs) = xs
+  | (Labels _) = []
+  | (Statuses _) = []
+
+--' The stats of a table's column, by positions
+statsOf :: Int -> Int -> Int -> QcColumnStats
+statsOf section t c = .[c] (.columns (.[t] (.tables (.[section] (.sections summary)))))
+
+testSummary :: Results -> Results
+testSummary =
+  testEqual "keeps the title" (.title summary) "A title"
+    . testEqual "keeps the comment" (.comment summary) "A comment"
+    . testEqual "samples in order of appearance" (.samples summary) ["S2", "S1", "S3"]
+    . testEqual "tools in order of appearance" (.tools summary) ["salmon 2.7.0", "fastqc 0.12"]
+    . testEqual "sections in order of appearance" (map .name (.sections summary)) ["Mapping", "Quality"]
+    . testEqual "a section holds its tables" (length (.tables (.[0] (.sections summary)))) 5
+    . testEqual "one general column" (length (.general summary)) 1
+    . testEqual "general column keeps its section" (.section (.[0] (.general summary))) "Mapping"
+    . testEqual "general values follow the samples" (numbersOf (.column (.[0] (.general summary)))) [80.0, 60.0, Null]
+    . testEqual "present values" (.present (statsOf 0 0 1)) 1
+    . testEqual "missing values" (.missing (statsOf 0 0 1)) 1
+    . testEqual "minimum" (.minimum (statsOf 0 0 0)) 60.0
+    . testEqual "maximum" (.maximum (statsOf 0 0 0)) 80.0
+    . testEqual "mean" (.mean (statsOf 0 0 0)) 70.0
+    . testEqual "labels have no minimum" (.minimum (statsOf 0 3 0)) Null
+    . testEqual "passes counted" (.passed (statsOf 0 3 1)) 1
+    . testEqual "warnings counted" (.warned (statsOf 0 3 1)) 1
+    . testEqual "failures counted" (.failed (statsOf 0 3 1)) 1
+    . testEqual "absent samples named" (.absent (.[0] (.tables (.[1] (.sections summary))))) ["S2", "S1"]
+    . testEqual "no tables, no report content" (length (.samples (multiqc "" "" []))) 0
+
+--' The message a list of tables is rejected with, "" if it is accepted
+rejection :: [QcTable] -> Str
+rejection ts = match (@try (multiqc "" "" ts))
+  | (Ok _) = ""
+  | (Err e) = e
+
+--' Pass if a list of tables is rejected with a message holding a text
+rejects :: Str -> Str -> [QcTable] -> Results -> Results
+rejects what text ts = testTrue what (hasText text (rejection ts))
+
+one :: QcPlot -> [QcColumn] -> [QcTable]
+one plot columns = [tab "T" ["S1", "S2"] columns plot]
+
+testErrors :: Results -> Results
+testErrors =
+  rejects "duplicate table" "Mapping / Mapped" [mapped, mapped]
+    . rejects "table without a title" "no title" [tab "" ["S1"] [num "A" "" [1.0]] PlotTable]
+    . rejects "table without columns" "no columns" (one PlotTable [])
+    . rejects "blank sample" "blank sample" [tab "T" [""] [num "A" "" [1.0]] PlotTable]
+    . rejects "duplicate column" "duplicate column 'A'" (one PlotTable [num "A" "" [1.0, 2.0], num "A" "" [1.0, 2.0]])
+    . rejects "short column" "column 'A' has 1 values for 2 rows" (one PlotTable [num "A" "" [1.0]])
+    . rejects "repeated sample in a general column"
+        "general column 'A'"
+        [tab "T" ["S1", "S1"] [gen "A" "" [1.0, 2.0]] PlotTable]
+    . rejects "duplicate general column"
+        "general column 'A'"
+        [tab "T" ["S1"] [gen "A" "" [1.0]] PlotTable, tab "U" ["S1"] [gen "A" "" [1.0]] PlotTable]
+    . rejects "line plot of a missing column" "no column 'Y'" (one (PlotLines "A" "Y") [num "A" "" [1.0, 2.0]])
+    . rejects "line plot of labels"
+        "column 'L' is not numeric"
+        (one (PlotLines "L" "A") [num "A" "" [1.0, 2.0], lab "L" ["a", "b"]])
+    . rejects "repeated curve point"
+        "'S1' repeats"
+        [tab "T" ["S1", "S1"] [num "A" "" [1.0, 1.0], num "B" "" [1.0, 2.0]] (PlotLines "A" "B")]
+    . rejects "line x missing"
+        "column 'A' has a missing value"
+        (one (PlotLines "A" "B") [num "A" "" [1.0, Null], num "B" "" [1.0, 2.0]])
+    . rejects "bars without numbers" "no numeric column" (one PlotBars [lab "L" ["a", "b"]])
+    . rejects "negative bar" "negative" (one PlotBars [num "A" "" [1.0, -1.0]])
+    . rejects "repeated bar" "'S1' repeats" [tab "T" ["S1", "S1"] [num "A" "" [1.0, 2.0]] PlotBars]
+    . rejects "repeated point"
+        "'S1' repeats"
+        [tab "T" ["S1", "S1"] [num "A" "" [1.0, 2.0], num "B" "" [1.0, 2.0]] (PlotScatter "A" "B")]
+    . rejects "heatmap of numbers by numbers" "not labels" (one (PlotHeatmap "A" "A") [num "A" "" [1.0, 2.0]])
+    . rejects "heatmap of labels" "numbers or statuses" (one (PlotHeatmap "L" "L") [lab "L" ["a", "b"]])
+    . rejects "repeated heatmap cell"
+        "'S1' repeats"
+        [tab "T" ["S1", "S1"] [lab "L" ["a", "a"], num "A" "" [1.0, 2.0]] (PlotHeatmap "L" "A")]
+    . rejects "number that is not finite"
+        "column 'A' has inf for sample 'S1'"
+        [tab "T" ["S1"] [num "A" "" [notFinite ()]] PlotTable]
+    . rejects "error names the table" "Mapping / T" (one PlotTable [num "A" "" [1.0]])
+
+page :: Str
+page = reportHtml summary
+
+--' A table whose names try to break out of the page
+hostile :: QcTable
+hostile =
+  { section = "<s>"
+  , title = "<script>alert(1)</script>"
+  , description = "\"quoted\" & <b>"
+  , tool = "<i>"
+  , samples = ["</script><script>alert(2)</script>", "x\" onload=\"alert(3)"]
+  , columns =
+      [ num "<x>" "<u>" [1.0, 2.0]
+      , num "<y>" "" [2.0, 3.0]
+      ]
+  , plot = PlotLines "<x>" "<y>"
+  }
+
+hostilePage :: Str
+hostilePage = reportHtml (multiqc "<h1>" "<h2>" [hostile])
+
+testHtml :: Results -> Results
+testHtml =
+  testTrue "starts as a page" (hasText "<!DOCTYPE html>" page)
+    . testTrue "shows the title" (hasText "<title>A title</title>" page)
+    . testTrue "shows the comment" (hasText "A comment" page)
+    . testTrue "shows the general table" (hasText "General statistics" page)
+    . testEqual "a plot per plotted table" (countText "<svg" page) 5
+    . testEqual "a table view per table, and the general table" (countText "<table" page) 7
+    . testTrue "shows a status as a word" (hasText "fail" page)
+    . testTrue "shows a missing value" (hasText "class=\"none\"" page)
+    . testTrue "fetches nothing" (not (hasText "src=" page || hasText "http" page))
+    . testFalse "escapes a title" (hasText "<script>alert(1)" hostilePage)
+    . testFalse "escapes a sample in embedded data" (hasText "</script><script>alert(2)" hostilePage)
+    . testFalse "escapes a sample in an attribute" (hasText "x\" onload" hostilePage)
+    . testFalse "escapes the report title" (hasText "<h1><h1>" hostilePage)
+    . testFalse "escapes a description" (hasText "<b>" hostilePage)
+
+--' Pages for each plot given no rows, and given numbers that are hard to scale
+edgePages :: [Str]
+edgePages =
+  map
+    (\t -> reportHtml (multiqc "" "" [t]))
+    [ tab "None" [] [num "A" "" [], num "B" "" [], lab "L" []] PlotBars
+    , tab "None" [] [num "A" "" [], num "B" "" [], lab "L" []] (PlotLines "A" "B")
+    , tab "None" [] [num "A" "" [], num "B" "" [], lab "L" []] (PlotScatter "A" "B")
+    , tab "None" [] [num "A" "" [], num "B" "" [], lab "L" []] (PlotHeatmap "L" "B")
+    , tab "Zero" ["S1"] [num "A" "" [0.0]] PlotBars
+    , tab "Equal" ["S1", "S2"] [num "A" "" [2.0, 2.0], num "B" "" [0.0, 0.0]] (PlotScatter "A" "B")
+    , tab "Tiny" ["S1", "S1"] [num "A" "" [1.0e-12, 3.0e-12], num "B" "" [1.0e-30, 2.0e-30]] (PlotLines "A" "B")
+    , tab "Huge" ["S1", "S1"] [num "A" "" [1.0e22, 2.0e22], num "B" "" [1.0e200, 3.0e200]] (PlotLines "A" "B")
+    , tab "Gaps" ["S1", "S1"] [num "A" "" [1.0, 2.0], num "B" "" [Null, Null]] (PlotLines "A" "B")
+    , tab "Same" ["S1"] [lab "L" ["a"], num "B" "" [2.0]] (PlotHeatmap "L" "B")
+    ]
+
+--' Two curves whose names read alike
+alike :: QcTable
+alike =
+  tab
+    "Alike"
+    ["a - b", "a", "a - b", "a"]
+    [lab "L" [Null, "b", Null, "b"], num "X" "" [1.0, 1.0, 2.0, 2.0], num "Y" "" [1.0, 2.0, 3.0, 4.0]]
+    (PlotLines "X" "Y")
+
+--' More parts than there are colors
+manyParts :: QcTable
+manyParts =
+  tab
+    "Many"
+    ["S1"]
+    (map (\n -> num n "reads" [1.0]) ["a", "b", "c", "d", "e", "f", "g", "h", "i"])
+    PlotBars
+
+testEdges :: Results -> Results
+testEdges =
+  testEqual "every edge case draws a page" (length (filter (hasText "<!DOCTYPE html>") edgePages)) 10
+    . testEqual "curves that read alike stay apart" (curvePaths (reportHtml (multiqc "" "" [alike]))) 2
+    . testTrue "folds parts past the colors" (hasText "Other: 2 reads" (reportHtml (multiqc "" "" [manyParts])))
+
 test :: <IO> Bool
-test = suiteE (groupE "MultiQC" testRun)
+test =
+  suiteE
+    ( \s ->
+        groupE "MultiQC CLI" testCli
+          (group "Edges" testEdges (group "HTML" testHtml (group "Errors" testErrors (group "Summary" testSummary s))))
+    )

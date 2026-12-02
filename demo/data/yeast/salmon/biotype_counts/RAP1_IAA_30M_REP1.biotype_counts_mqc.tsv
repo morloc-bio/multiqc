@@ -1,0 +1,15 @@
+# id: 'biotype_counts'
+# section_name: 'Biotype Counts'
+# description: "shows fragments placed on transcripts of each gene biotype, split by placement weight."
+# plot_type: 'bargraph'
+# anchor: 'featurecounts_biotype'
+# pconfig:
+#     id: "featurecounts_biotype_plot"
+#     title: "Biotypes"
+#     xlab: "# Reads"
+#     cpswitch_counts_label: "Number of Reads"
+protein_coding	40267.5
+ncRNA	8.5
+tRNA	1
+snoRNA	3
+pseudogene	6

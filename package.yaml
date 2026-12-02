@@ -1,8 +1,9 @@
 name: multiqc
+library: bio
 version: 0.1.0
 homepage: null
-synopsis: Run MultiQC over tool reports
-description: Runs MultiQC 1.35 over directories of reports written by biolib modules.
+synopsis: QC summaries and reports from well-formed tables
+description: Joins typed QC tables into a summary, draws the summary as one HTML page, and runs MultiQC 1.35 over directories of reports written by biolib modules.
 category: bioinformatics
 license: MIT
 author: "Zebulun Arendsee"

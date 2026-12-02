@@ -28,3 +28,19 @@ def check_report(outdir, sample):
     if rows != [sample]:
         return "salmon samples: %r" % rows
     return ""
+
+
+def has_text(needle, text):
+    return needle in text
+
+
+def count_text(needle, text):
+    return text.count(needle)
+
+
+def not_finite(_):
+    return float("inf")
+
+
+def curve_paths(page):
+    return page.count('<path class="curve')

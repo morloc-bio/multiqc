@@ -1,0 +1,14 @@
+name: demo-multiqc
+version: 0.1.0
+synopsis: QC reports for one yeast RNA-seq run, by MultiQC and from typed tables
+description: >
+  Reads the tool reports of a yeast RNA-seq run in two ways. MultiQC runs over
+  the report directories as a program. A small adapter reads the same files as
+  typed QC tables, and `multiqc` joins those into a summary that can be drawn
+  as one HTML page.
+category: bioinformatics
+license: MIT
+author: "Zebulun Arendsee"
+maintainer: "z@morloc.io"
+tool-deps:
+  multiqc: { version: "==1.35", channel: "bioconda", bin: [multiqc] }

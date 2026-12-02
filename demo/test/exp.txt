@@ -1,0 +1,59 @@
+multiqc_report.html
+multiqc_report_data
+{"section":"Salmon","title":"Mapping","samples":["WT_REP1","WT_REP2","RAP1_UNINDUCED_REP1","RAP1_UNINDUCED_REP2","RAP1_IAA_30M_REP1"],"plot":"PlotTable"}
+{"name":"Mapped","unit":"%","general":true,"values":{"Numbers":[[79.77823755097121,79.66840836012862,79.24112950029019,79.6460973682368,80.91020465545982]]}}
+Trim Galore / Reads
+Trim Galore / With adapter
+Trim Galore / Passing
+Salmon / Mapped
+Salmon / Fragments
+Biotypes / rRNA
+RSeQC / Median TIN
+DESeq2 / PCA: 10 values agree
+DESeq2 / Sample distances: 25 values agree
+Salmon / Mapping: column 'Mapped' has 4 values for 5 rows
+FastQC (raw) / Read files / Sequences: 8 values agree
+FastQC (raw) / Read files / GC: 8 values agree
+FastQC (raw) / Read files / Mean length: 8 values agree
+FastQC (raw) / Read files / Duplicates: 8 values agree
+FastQC (raw) / Per-base quality / Mean phred: 808 values agree
+FastQC (raw) / Per-sequence quality / Reads: 216 values agree
+FastQC (raw) / Per-sequence GC / Reads: 808 values agree
+FastQC (raw) / Checks / Verdict: 80 values agree
+FastQC (trimmed) / Read files / Sequences: 8 values agree
+FastQC (trimmed) / Read files / GC: 8 values agree
+FastQC (trimmed) / Read files / Mean length: 8 values agree
+FastQC (trimmed) / Read files / Duplicates: 8 values agree
+FastQC (trimmed) / Per-base quality / Mean phred: 808 values agree
+FastQC (trimmed) / Per-sequence quality / Reads: 209 values agree
+FastQC (trimmed) / Per-sequence GC / Reads: 808 values agree
+FastQC (trimmed) / Checks / Verdict: 80 values agree
+Trim Galore / Trimming / Reads: 5 values agree
+Trim Galore / Trimming / With adapter: 5 values agree
+Trim Galore / Trimming / Passing: 5 values agree
+Trim Galore / Trimming / Quality trimmed: 5 values agree
+Trim Galore / Adapter lengths / Reads: 495 values agree
+Salmon / Mapping / Mapped: 5 values agree
+Salmon / Mapping / Fragments: 5 values agree
+Salmon / Mapping / Library: 5 values agree
+Salmon / Fragment fates / Mapped: 5 values agree
+Salmon / Fragment fates / Decoy: 5 values agree
+Biotypes / Biotype counts / protein_coding: 5 values agree
+Biotypes / Biotype counts / ncRNA: 5 values agree
+Biotypes / Biotype counts / tRNA: 5 values agree
+Biotypes / Biotype counts / snoRNA: 5 values agree
+Biotypes / Biotype counts / pseudogene: 5 values agree
+Read origin / Fragment placement / One transcript: 5 values agree
+Read origin / Fragment placement / Several genes: 5 values agree
+Read origin / Fragment placement / Decoy (genomic): 5 values agree
+Read origin / Fragment placement / Unmapped: 5 values agree
+RSeQC / Strand / Sense: 5 values agree
+RSeQC / Strand / Antisense: 5 values agree
+RSeQC / Strand / Undetermined: 5 values agree
+RSeQC / Transcript integrity / Median TIN: 5 values agree
+RSeQC / Transcript integrity / Mean TIN: 5 values agree
+RSeQC / Gene body coverage / Reads: 500 values agree
+RSeQC / Read duplication / Positions: 366 values agree
+Preseq / Library complexity / Distinct reads: 505 values agree
+DESeq2 / PCA: 10 values agree
+DESeq2 / Sample distances: 25 values agree

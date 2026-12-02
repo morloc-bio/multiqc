@@ -1,0 +1,12 @@
+{
+  "expected_format": "ISR",
+  "compatible_fragment_ratio": 0.9920012414299015,
+  "num_compatible_fragments": 70319,
+  "num_incompatible_fragments": 567,
+  "num_assigned_fragments": 70886,
+  "num_frags_with_inconsistent_or_orphan_mappings": 8546,
+  "strand_mapping_bias": 0.007998758570098468,
+  "IU": 0,
+  "ISF": 567,
+  "ISR": 70319
+}

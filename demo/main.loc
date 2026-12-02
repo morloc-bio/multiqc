@@ -1,0 +1,41 @@
+--' QC reports for one yeast RNA-seq run, by MultiQC and from typed tables
+--'
+--' `multiqcCLI` runs the MultiQC program over the run's tool reports.
+--' `readReports` reads the same reports as `QcTable`s and `multiqc` joins them
+--' into a `QcSummary`, a value `--html` draws. `summarizeRun` is both steps.
+module demo-multiqc
+  ( readReports
+  , summarizeRun
+  , multiqc
+  , multiqcCLI
+  )
+
+import root
+import root-py
+import bio/multiqc
+
+source Py from "yeast_tables.py" ("read_reports" as readReports)
+
+--' Directory of one run's tool reports
+--' @metavar DIR
+--' @check.path r
+type ReportsDir = Str
+
+--' Read a run's tool reports as typed tables
+readReports :: ReportsDir -> <IO> [QcTable]
+
+--' Summarize a run's tool reports
+--' @render --html=reportHtml
+--' @epilogue
+--' Examples:
+--'   demo-multiqc summarizeRun data/yeast --html=report.html --no-stdout
+summarizeRun ::
+  --' Report title
+  --' @arg --title
+  --' @default "Yeast RNA-seq"
+  Str ->
+  ReportsDir ->
+  <IO> QcSummary
+summarizeRun title dir = do
+  tables <- readReports dir
+  multiqc title "" tables

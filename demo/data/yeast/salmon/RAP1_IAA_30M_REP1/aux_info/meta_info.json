@@ -1,0 +1,23 @@
+{
+  "salmon_version": "biolib",
+  "samp_type": "none",
+  "opt_type": "vb",
+  "num_libraries": 1,
+  "library_types": ["ISR"],
+  "frag_dist_length": 1001,
+  "frag_length_mean": 161.08858995658932,
+  "frag_length_sd": 67.11228917265119,
+  "frag_length_source": "reads",
+  "seq_bias_correct": false,
+  "gc_bias_correct": false,
+  "pos_bias_correct": false,
+  "mapping_type": "mapping",
+  "num_processed": 49791,
+  "num_mapped": 40286,
+  "percent_mapped": 80.91020465545982,
+  "num_decoy_fragments": 7541,
+  "num_orphan": 2916,
+  "num_bootstraps": 0,
+  "detected_library_type": "ISR",
+  "call": "quant"
+}

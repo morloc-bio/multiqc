@@ -1,0 +1,10 @@
+#id: 'read_origin'
+#section_name: 'Read origin'
+#description: 'Fragments by where the mapper placed them.'
+#plot_type: 'bargraph'
+#pconfig:
+#    id: 'read_origin_plot'
+#    title: 'Read origin'
+#    cpswitch_c_active: False
+Sample	One transcript	One gene	Several genes	Decoy (genomic)	Unmapped
+RAP1_UNINDUCED_REP2	67.57359634293945	0	12.072501025297337	13.338868271798821	7.01503435996439

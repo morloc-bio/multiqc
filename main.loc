@@ -1,21 +1,235 @@
---' MultiQC over directories of tool reports
+--' QC summaries and reports from well-formed tables
 --'
---' biolib modules write reports in the formats MultiQC reads natively
---' (seqqc `fastqcData`, trim `trimGaloreJson`, quant
---' `salmonMetaInfo`, `libFormatCounts`, `flenDistText`, deseq2's `_mqc.tsv`
---' tables).
-module multiqc (multiqc)
+--' The data model. A QC report is about samples, and everything a tool has to
+--' say about them is a table:
+--'
+--' * `QcTable`: rows keyed by sample, under a section and a title, naming the
+--'   tool that measured them and the plot that shows them.
+--' * `QcColumn`: the schema of one column (name, description, unit) and its
+--'   values, one per row. A column holds one kind of value, by construction:
+--'   numbers, labels or statuses, any of them possibly missing.
+--' * `QcPlot`: which columns a plot uses. The plot is a view of the columns; it
+--'   adds no data.
+--'
+--' What MultiQC reads from a tool's files is one of these shapes:
+--'
+--' | Measurement                  | Rows                  | Plot          |
+--' |------------------------------|-----------------------|---------------|
+--' | statistics of a sample       | sample                | `PlotTable`   |
+--' | parts of a whole             | sample                | `PlotBars`    |
+--' | a curve, as per-base quality | sample, x             | `PlotLines`   |
+--' | a point, as a PCA            | sample                | `PlotScatter` |
+--' | sample by check or sample    | sample, label         | `PlotHeatmap` |
+--'
+--' `multiqc` checks a list of tables and joins them into a `QcSummary`: the
+--' samples, the tools, the general statistics, the tables by section, and each
+--' column's statistics. `reportHtml` draws that summary as one page.
+--'
+--' `multiqcCLI` runs the MultiQC program over directories of tool reports.
+module multiqc
+  ( QcStatus
+  , QcValues
+  , QcColumn
+  , QcPlot
+  , QcTable
+  , QcColumnStats
+  , QcTableSummary
+  , QcSection
+  , QcGeneralColumn
+  , QcSummary
+  , multiqc
+  , reportHtml
+  , multiqcCLI
+  )
 
 import root
 import root-py
 
-source Py from "multiqc.py" ("run_multiqc" as multiqc)
+source Py from "report_summary.py" ("summarize" as multiqc)
+source Py from "report_html.py" ("report_html" as reportHtml)
+source Py from "multiqc.py" ("run_multiqc" as multiqcCLI)
 
---' Run MultiQC over directories of tool reports
+--' The verdict of a QC check
+data QcStatus
+  --' The check passed
+  = Pass
+  --' The check needs a look
+  | Warn
+  --' The check failed
+  | Fail
+
+--' The values of a column, one per row; `Null` is a missing value
+data QcValues
+  --' Finite numbers
+  = Numbers [?Real]
+  --' Text
+  | Labels [?Str]
+  --' Verdicts of a check
+  | Statuses [?QcStatus]
+
+--' One column of a table: its schema and its values
+record QcColumn where
+  --' Name, unique in the table; plots refer to it
+  name :: Str
+  --' What the column measures; "" for nothing to add
+  description :: Str
+  --' Unit of a value, as "%" or "reads"; "" for none
+  unit :: Str
+  --' Whether the column joins the general statistics
+  --'
+  --' The table must have one row per sample, and no other general column of
+  --' the section may have this name.
+  general :: Bool
+  --' The values, one per row
+  values :: QcValues
+
+record Py => QcColumn = pydantic
+
+--' How a table is drawn
+--'
+--' Every table can be read as a table in the report, whatever its plot.
+data QcPlot
+  --' No plot, only the table
+  = PlotTable
+  --' A stacked bar per sample, one part per numeric column
+  --'
+  --' One row per sample; values are not negative.
+  | PlotBars
+  --' A line per curve: named x and y columns, both numeric
+  --'
+  --' The rows of a curve share a sample and every label column. No x is
+  --' missing or repeats in a curve; a missing y is a gap.
+  | PlotLines Str Str
+  --' A point per sample: named x and y columns, both numeric
+  --'
+  --' One row per sample; a row missing x or y is not drawn.
+  | PlotScatter Str Str
+  --' A cell per row: named column-heading and value columns
+  --'
+  --' Headings are labels, one per plot column, none missing; values are
+  --' numbers or statuses. A sample has at most one cell under a heading.
+  | PlotHeatmap Str Str
+
+--' What one tool measured about the samples
+record QcTable where
+  --' Section of the report; tables of a section are shown together
+  section :: Str
+  --' Title, unique in the section
+  title :: Str
+  --' What the table shows; "" for nothing to add
+  description :: Str
+  --' The program that measured it, with its version; "" if unknown
+  tool :: Str
+  --' The sample of each row
+  samples :: [Str]
+  --' The columns, each with one value per row
+  columns :: [QcColumn]
+  --' How the table is drawn
+  plot :: QcPlot
+
+record Py => QcTable = pydantic
+
+--' The statistics of a column
+record QcColumnStats where
+  --' Name of the column
+  name :: Str
+  --' Values present
+  present :: Int
+  --' Values missing
+  missing :: Int
+  --' Smallest number; `Null` if the column has none
+  minimum :: ?Real
+  --' Largest number; `Null` if the column has none
+  maximum :: ?Real
+  --' Mean of the numbers; `Null` if the column has none
+  mean :: ?Real
+  --' Statuses that pass
+  passed :: Int
+  --' Statuses that warn
+  warned :: Int
+  --' Statuses that fail
+  failed :: Int
+
+record Py => QcColumnStats = pydantic
+
+--' A table with what the report says about it
+record QcTableSummary where
+  --' The table as given
+  table :: QcTable
+  --' The statistics of each column, in column order
+  columns :: [QcColumnStats]
+  --' The samples of the report that have no row in this table
+  absent :: [Str]
+
+record Py => QcTableSummary = pydantic
+
+--' The tables of one section
+record QcSection where
+  --' Name of the section
+  name :: Str
+  --' Its tables, as given
+  tables :: [QcTableSummary]
+
+record Py => QcSection = pydantic
+
+--' A column of the general statistics
+record QcGeneralColumn where
+  --' Section of the table it came from
+  section :: Str
+  --' The column, with one value per sample of the summary
+  column :: QcColumn
+
+record Py => QcGeneralColumn = pydantic
+
+--' All the data of a QC report
+record QcSummary where
+  --' Report title
+  title :: Str
+  --' A comment shown under the title
+  comment :: Str
+  --' The samples, in order of first appearance
+  samples :: [Str]
+  --' The tools named, in order of first appearance
+  tools :: [Str]
+  --' One table of the general columns, by sample
+  general :: [QcGeneralColumn]
+  --' The sections, in order of first appearance
+  sections :: [QcSection]
+
+record Py => QcSummary = pydantic
+
+--' The summary as one self-contained HTML page
+reportHtml :: QcSummary -> Str
+
+--' Check QC tables and join them into a summary
+--'
+--' Fails, naming the table and the column, on a table that breaks the rules
+--' of `QcTable`, `QcColumn` or `QcPlot`.
+--' @render --html=reportHtml
+--' @epilogue
+--' Examples:
+--'   ./tool multiqc tables.json > summary.json
+--'   ./tool multiqc --title 'Run 12' tables.json --html=report.html
+multiqc ::
+  --' Report title
+  --' @arg --title
+  --' @default "QC report"
+  Str ->
+  --' A comment shown under the title
+  --' @arg --comment
+  --' @default ""
+  Str ->
+  --' The tables
+  [QcTable] ->
+  QcSummary
+
+--' Run the MultiQC program over directories of tool reports
 --'
 --' Writes `multiqc_report.html` and `multiqc_report_data/` into the output
---' directory.
-multiqc ::
+--' directory. biolib modules write reports in the formats MultiQC reads
+--' (seqqc `fastqcData`, trim `trimGaloreJson`, quant `salmonMetaInfo`,
+--' `libFormatCounts`, `flenDistText`, deseq2's `_mqc.tsv` tables).
+multiqcCLI ::
   --' Config file; "" for none
   Str ->
   --' Report title; "" for none
